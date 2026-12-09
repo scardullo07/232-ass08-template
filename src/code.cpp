@@ -4,18 +4,19 @@
 // ============================================================
 
 #include "code.hpp"
+#include <cstring>
 #include <format>
 #include <queue>
 #include <stack>
 
 // Uncomment the author block below and fill in your name:
 
-// std::string AUTHOR_NAME       = "Sebastian Cardullo";
-// std::string AUTHOR_AUTHORSHIP = "I acknowledge that I have worked on this "
-// "assignment independently, except where explicitly noted and referenced. "
-// "Any collaboration or use of external resources has been properly cited. "
-// "I am fully aware of the consequences of academic dishonesty and agree "
-// "to abide by the university's academic integrity policy.";
+std::string AUTHOR_NAME       = "Sebastian Cardullo";
+std::string AUTHOR_AUTHORSHIP = "I acknowledge that I have worked on this "
+"assignment independently, except where explicitly noted and referenced. "
+"Any collaboration or use of external resources has been properly cited. "
+"I am fully aware of the consequences of academic dishonesty and agree "
+"to abide by the university's academic integrity policy.";
 
 // ===== BEGIN PART 1 (do not remove this marker) =====
 // ============================================================
@@ -137,7 +138,7 @@ std::string BinaryTree::formatDfs() const
     // Remove the trailing space
     if (!result.empty())
     {
-        result.pop_back();
+        result.back() = '\n';
     }
 
     return result;
@@ -266,21 +267,21 @@ BinaryTree::BinaryTree(const std::string &filename) : rootPtr(nullptr), count(0)
         throw TreeFileError("Invalid node count in file: " + filename);
     }
 
+    TreeNode *newRoot = nullptr;
     std::int32_t nodesRead = 0;
     try
     {
-        readNode(in, nullptr, rootPtr, nodesRead, nodeCount);
+        readNode(in, nullptr, newRoot, nodesRead, nodeCount);
         if (nodesRead != nodeCount)
         {
             throw TreeFileError("Node count mismatch in file: " + filename);
         }
+        rootPtr = newRoot;
         count = static_cast<std::size_t>(nodeCount);
     }
     catch (...)
     {
-        destroy(rootPtr);
-        rootPtr = nullptr;
-        count = 0;
+        destroy(newRoot);
         throw;
     }
 }
