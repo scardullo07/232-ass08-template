@@ -10,7 +10,7 @@
 
 // Uncomment the author block below and fill in your name:
 
-// std::string AUTHOR_NAME       = "Your Name";
+// std::string AUTHOR_NAME       = "Sebastian Cardullo";
 // std::string AUTHOR_AUTHORSHIP = "I acknowledge that I have worked on this "
 // "assignment independently, except where explicitly noted and referenced. "
 // "Any collaboration or use of external resources has been properly cited. "
@@ -27,15 +27,32 @@
 /// Throws std::invalid_argument if indent is negative.
 std::string BinaryTree::formatSideways(int indent) const
 {
-    // TODO: implement
-    return "";
+    if (indent < 0)
+    {
+        throw std::invalid_argument("Indent cannot be negative");
+    }
+    std::string result;
+    sidewaysFrom(rootPtr, 0, indent, result);
+    return result;
 }
 
 /// Recursive helper: right subtree first, then the node, then the left subtree.
 /// A node at depth 'depth' is printed as  (depth * indent spaces) + "--> " + value + "\n".
 void BinaryTree::sidewaysFrom(const TreeNode *node, int depth, int indent, std::string &out)
 {
-    // TODO: implement
+    if (node == nullptr)
+    {
+        return;
+    }
+
+    // Process right subtree first
+    sidewaysFrom(node->rightPtr, depth + 1, indent, out);
+
+    // Print current node
+    out += std::string(depth * indent, ' ') + "--> " + std::to_string(node->value) + "\n";
+
+    // Process left subtree
+    sidewaysFrom(node->leftPtr, depth + 1, indent, out);
 }
 
 /// One line per level, values separated by ONE space. Use std::queue<const TreeNode *>.
@@ -45,8 +62,45 @@ void BinaryTree::sidewaysFrom(const TreeNode *node, int depth, int indent, std::
 ///            push its left and right child (when they exist); then append the line and '\n'.
 std::string BinaryTree::formatLevelOrder() const
 {
-    // TODO: implement
-    return "";
+    if (rootPtr == nullptr)
+    {
+        return "";
+    }
+
+    std::string result;
+    std::queue<const TreeNode *> q;
+    q.push(rootPtr);
+
+    while (!q.empty())
+    {
+        int levelSize = q.size();
+        std::string line;
+
+        for (int i = 0; i < levelSize; ++i)
+        {
+            const TreeNode *node = q.front();
+            q.pop();
+
+            line += std::to_string(node->value);
+            if (i < levelSize - 1)
+            {
+                line += " ";
+            }
+
+            if (node->leftPtr != nullptr)
+            {
+                q.push(node->leftPtr);
+            }
+            if (node->rightPtr != nullptr)
+            {
+                q.push(node->rightPtr);
+            }
+        }
+
+        result += line + "\n";
+    }
+
+    return result;
 }
 
 /// Preorder in ONE line, values separated by ONE space. Use std::stack<const TreeNode *>.
@@ -54,8 +108,39 @@ std::string BinaryTree::formatLevelOrder() const
 /// value, push the RIGHT child, then push the LEFT child (LIFO: the left one comes out first).
 std::string BinaryTree::formatDfs() const
 {
-    // TODO: implement
-    return "";
+    if (rootPtr == nullptr)
+    {
+        return "";
+    }
+
+    std::string result;
+    std::stack<const TreeNode *> s;
+    s.push(rootPtr);
+
+    while (!s.empty())
+    {
+        const TreeNode *node = s.top();
+        s.pop();
+
+        result += std::to_string(node->value) + " ";
+
+        if (node->rightPtr != nullptr)
+        {
+            s.push(node->rightPtr);
+        }
+        if (node->leftPtr != nullptr)
+        {
+            s.push(node->leftPtr);
+        }
+    }
+
+    // Remove the trailing space
+    if (!result.empty())
+    {
+        result.pop_back();
+    }
+
+    return result;
 }
 // ===== END PART 1 (do not remove this marker) =====
 
@@ -68,14 +153,49 @@ std::string BinaryTree::formatDfs() const
 /// + the left subtree + the right subtree. Recursive, preorder.
 void BinaryTree::writeNode(const TreeNode *node, std::ofstream &out)
 {
-    // TODO: implement
+    if (node == nullptr)
+    {
+        char marker = 0;
+        out.write(&marker, sizeof(marker));
+        return;
+    }
+
+    char marker = 1;
+    out.write(&marker, sizeof(marker));
+
+    std::int32_t value = node->value;
+    out.write(reinterpret_cast<const char *>(&value), sizeof(value));
+
+    writeNode(node->leftPtr, out);
+    writeNode(node->rightPtr, out);
 }
 
 /// Opens the file (std::ios::binary), writes kMagic, the count as std::int32_t, then the body.
 /// Throws TreeFileError if the file cannot be opened or if writing fails (flush, then check the stream).
 void BinaryTree::save(const std::string &filename) const
 {
-    // TODO: implement
+    std::ofstream out(filename, std::ios::binary);
+    if (!out)
+    {
+        throw TreeFileError("Failed to open file for writing: " + filename);
+    }
+
+    // Write the magic header
+    out.write(kMagic, sizeof(kMagic));
+
+    // Write the count
+    std::int32_t nodeCount = static_cast<std::int32_t>(count);
+    out.write(reinterpret_cast<const char *>(&nodeCount), sizeof(nodeCount));
+
+    // Write the tree body
+    writeNode(rootPtr, out);
+
+    // Flush and check for errors
+    out.flush();
+    if (!out)
+    {
+        throw TreeFileError("Failed to write to file: " + filename);
+    }
 }
 
 /// Reads ONE position into 'slot'. Check the stream after EVERY read. Reject a marker that is
@@ -84,7 +204,41 @@ void BinaryTree::save(const std::string &filename) const
 void BinaryTree::readNode(std::ifstream &in, TreeNode *parentPtr, TreeNode *&slot,
                           std::int32_t &nodesRead, std::int32_t expectedCount)
 {
-    // TODO: implement
+    char marker;
+    in.read(&marker, sizeof(marker));
+    if (!in)
+    {
+        throw TreeFileError("Failed to read from file");
+    }
+
+    if (marker == 0)
+    {
+        slot = nullptr;
+        return;
+    }
+    else if (marker != 1)
+    {
+        throw TreeFileError("Invalid marker in file");
+    }
+
+    std::int32_t value;
+    in.read(reinterpret_cast<char *>(&value), sizeof(value));
+    if (!in)
+    {
+        throw TreeFileError("Failed to read node value from file");
+    }
+
+    slot = new TreeNode(value);
+    slot->parentPtr = parentPtr;
+    nodesRead++;
+
+    if (nodesRead > expectedCount)
+    {
+        throw TreeFileError("More nodes than expected in file");
+    }
+
+    readNode(in, slot, slot->leftPtr, nodesRead, expectedCount);
+    readNode(in, slot, slot->rightPtr, nodesRead, expectedCount);
 }
 
 /// Restoring constructor. Open the file, check the magic and the count, read the body with
@@ -92,6 +246,42 @@ void BinaryTree::readNode(std::ifstream &in, TreeNode *parentPtr, TreeNode *&slo
 /// A half-built tree must be destroyed (try / catch (...) { destroy(newRoot); throw; }).
 BinaryTree::BinaryTree(const std::string &filename) : rootPtr(nullptr), count(0)
 {
-    // TODO: implement
+    std::ifstream in(filename, std::ios::binary);
+    if (!in)
+    {
+        throw TreeFileError("Failed to open file for reading: " + filename);
+    }
+
+    char magic[4];
+    in.read(magic, sizeof(magic));
+    if (!in || std::memcmp(magic, kMagic, sizeof(kMagic)) != 0)
+    {
+        throw TreeFileError("Invalid magic header in file: " + filename);
+    }
+
+    std::int32_t nodeCount;
+    in.read(reinterpret_cast<char *>(&nodeCount), sizeof(nodeCount));
+    if (!in || nodeCount < 0 || nodeCount > kMaxNodes)
+    {
+        throw TreeFileError("Invalid node count in file: " + filename);
+    }
+
+    std::int32_t nodesRead = 0;
+    try
+    {
+        readNode(in, nullptr, rootPtr, nodesRead, nodeCount);
+        if (nodesRead != nodeCount)
+        {
+            throw TreeFileError("Node count mismatch in file: " + filename);
+        }
+        count = static_cast<std::size_t>(nodeCount);
+    }
+    catch (...)
+    {
+        destroy(rootPtr);
+        rootPtr = nullptr;
+        count = 0;
+        throw;
+    }
 }
 // ===== END PART 2 (do not remove this marker) =====
